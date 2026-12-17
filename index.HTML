@@ -6456,6 +6456,49 @@ openAdvent = function() {
   if (typeof syncProfileEverywhere === 'function') syncProfileEverywhere();
   if (typeof refreshAllUI === 'function') refreshAllUI();
 })();
+// === ИЗОЛЯЦИЯ ПАМЯТИ ДЛЯ ТЕСТОВОГО РЕПОЗИТОРИЯ ===
+(function isolateTestRepoStorage() {
+  const repoTag = location.pathname.replace(/[^a-z0-9]/gi, '_') || 'test_repo';
+  const T_KEY = 'chips_test_' + repoTag + '_' + uid;
+  const T_AV = 'chips_test_av_' + repoTag + '_' + uid;
+  const CLOUD_KEY = 'save_test_' + repoTag;
+
+  const prevReset = fullHardReset;
+  fullHardReset = function() {
+    try {
+      localStorage.removeItem(T_KEY);
+      localStorage.removeItem(T_AV);
+      if (tg && tg.CloudStorage) tg.CloudStorage.removeItem(CLOUD_KEY);
+    } catch (e) {}
+    prevReset();
+    save();
+  };
+
+  save = function() {
+    if (isLoading) return;
+    st.lastSeen = Date.now();
+    try {
+      if (st.customAvatarDataUrl) localStorage.setItem(T_AV, st.customAvatarDataUrl);
+      else localStorage.removeItem(T_AV);
+      const copy = Object.assign({}, st);
+      delete copy.customAvatarDataUrl;
+      const json = JSON.stringify(copy);
+      localStorage.setItem(T_KEY, json);
+      if (tg && tg.CloudStorage && json.length < 4000) tg.CloudStorage.setItem(CLOUD_KEY, json);
+    } catch (e) {}
+  };
+
+  try {
+    const raw = localStorage.getItem(T_KEY);
+    if (raw) st = Object.assign(loadSave(), JSON.parse(raw));
+    else { const keepId = st.playerId; st = loadSave(); st.playerId = keepId; }
+    st.customAvatarDataUrl = localStorage.getItem(T_AV) || '';
+  } catch (e) {}
+
+  const wasL = isLoading; isLoading = false; save(); isLoading = wasL;
+  if (typeof syncProfileEverywhere === 'function') syncProfileEverywhere();
+  if (typeof refreshAllUI === 'function') refreshAllUI();
+})();
 
   
 
